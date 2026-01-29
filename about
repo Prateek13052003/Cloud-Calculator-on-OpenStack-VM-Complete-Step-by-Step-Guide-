@@ -1,0 +1,693 @@
+# ☁️ Cloud Calculator on OpenStack VM
+
+> **A complete, beginner‑friendly, step‑by‑step guide to installing OpenStack (MicroStack), deploying a cloud application, and proving that computation happens inside a Virtual Machine — with GUI access from a client browser.**
+
+---
+
+## 📌 What This Repository Is About
+
+This repository is a **self‑contained reference** for anyone who wants to understand and reproduce a basic **cloud‑computing workflow** without relying on ChatGPT or external help.
+
+You will learn:
+
+* How to install **MicroStack (OpenStack)** on an Ubuntu VM
+* How to deploy a **server‑side application** on the VM
+* How to access it via a **GUI from a local browser**
+* How to **prove** that computations are executed inside the VM
+* How to debug and fix **real‑world errors**
+
+---
+
+This repository documents **everything required to build, debug, and prove a cloud-based calculator** where:
+
+* ✅ Calculations happen **inside a cloud virtual machine (VM)**
+* ✅ GUI is shown on the **local browser (client machine)**
+* ✅ Clear **proof is available** to show computation happens on the VM
+* ✅ Common **errors, confusions, and fixes** are documented
+
+This README is written so that **any beginner (noob-friendly)** can follow it **without AI help** in the future.
+
+---
+
+## 🎯 1. Problem Statement / Assignment Goal
+
+The goal of this assignment is to demonstrate **true cloud‑based computation**.
+
+The system must satisfy all of the following:
+
+* The **client (browser)** provides only a GUI
+* The **cloud VM** performs all calculations
+* Requests travel **from client → VM → client**
+* Clear **technical proof** exists that computation is not local
+
+This README documents the *entire journey*, including mistakes and fixes.
+
+The objective of this assignment is to demonstrate **cloud computing** where:
+
+1. A client (laptop/browser) sends a request
+2. The request reaches a cloud-hosted virtual machine
+3. The computation is performed **inside the VM**
+4. The result is sent back and shown as a **GUI** on the client
+5. Proper proof is shown that computation did not happen locally
+
+---
+
+## 🏗️ 2. Architecture Overview
+
+```
+┌──────────────────────────┐
+│  Client Machine (Browser)│
+│  • GUI only              │
+│  • Sends HTTP requests   │
+└─────────────┬────────────┘
+              │
+              │ HTTP (Port 8000)
+              ▼
+┌──────────────────────────┐
+│ Cloud VM (Ubuntu 22.04)  │
+│ • Flask Web Server       │
+│ • Python Logic           │
+│ • Actual Computation     │
+└─────────────┬────────────┘
+              │
+              ▼
+       VM CPU & Memory
+```
+
+**Key idea:**
+
+* Browser = *frontend only*
+* Flask app = *backend logic*
+* VM = *execution environment*
+
+---
+
+```
+Browser (Client GUI)
+        |
+        | HTTP Request
+        v
+Flask Web Server (Cloud VM)
+        |
+        | Python Logic (Calculation)
+        v
+Cloud VM CPU
+```
+
+* Browser = **Frontend (GUI only)**
+* Flask App = **Backend (logic + computation)**
+* VM = **Actual execution environment**
+
+---
+
+## 3. Prerequisites
+
+### Client Machine
+
+* Any OS (macOS / Linux / Windows)
+* Browser (Chrome / Firefox)
+* SSH access
+
+### Cloud VM
+
+* Ubuntu 22.04 (x86_64 recommended)
+* Python 3.10+
+* Network access from client
+
+---
+
+## 4. Installing MicroStack / OpenStack (Step-by-Step)
+
+⚠️ **Important Reality Check (Read This First)**
+
+* MicroStack is **discontinued** by Canonical
+* It works **only on x86_64 (amd64)** architecture
+* It does **NOT work properly on Apple Silicon (ARM / M1 / M2 / M3 / M4)**
+* Therefore:
+
+  * ❌ You cannot run MicroStack directly on macOS (Apple Silicon)
+  * ✅ You must use **an x86_64 Ubuntu VM** or **college-provided cloud VM**
+
+This guide assumes you are logged into an **Ubuntu 22.04 x86_64 VM**.
+
+---
+
+## 5. Login to the Cloud VM
+
+```bash
+ssh cloud1@<VM-IP>
+```
+
+Example:
+
+```bash
+ssh cloud1@172.20.43.126
+```
+
+---
+
+## 6. Update System Packages
+
+Always do this first:
+
+```bash
+sudo apt update
+sudo apt upgrade -y
+```
+
+---
+
+## 7. Install Snap (Required for MicroStack)
+
+Check snap:
+
+```bash
+snap --version
+```
+
+If not installed:
+
+```bash
+sudo apt install -y snapd
+sudo systemctl enable --now snapd
+```
+
+Restart shell:
+
+```bash
+exec bash
+```
+
+---
+
+## 8. Install MicroStack (OpenStack Distribution)
+
+⚠️ **MicroStack works only on x86_64**
+
+Install MicroStack using snap:
+
+```bash
+sudo snap install microstack --classic
+```
+
+Verify installation:
+
+```bash
+snap list microstack
+```
+
+---
+
+## 9. Initialize MicroStack (MOST IMPORTANT STEP)
+
+Run initialization:
+
+```bash
+sudo snap run microstack.init
+```
+
+### During initialization, answer exactly like this:
+
+```
+Do you want to setup clustering? yes
+What is this machine's role? control
+Enter cluster password: ********
+Confirm password: ********
+IP address of control node: <press Enter>
+```
+
+⚠️ Use **control** (not compute) for single-node setup.
+
+---
+
+## 10. Verify MicroStack Services
+
+```bash
+sudo snap services microstack
+```
+
+Most services should be **enabled / active**.
+
+---
+
+## 11. Load OpenStack Environment Variables
+
+This step is required every time you open a new terminal:
+
+```bash
+source /var/snap/microstack/common/etc/microstack.rc
+```
+
+---
+
+## 12. Install OpenStack Client
+
+```bash
+sudo apt install -y python3-openstackclient
+```
+
+Verify:
+
+```bash
+openstack service list
+```
+
+Expected services:
+
+* keystone
+* nova
+* neutron
+* placement
+
+---
+
+## 13. Common MicroStack / OpenStack Errors & Fixes
+
+### ❌ `Microstack is not initialized`
+
+**Fix:**
+
+```bash
+sudo snap run microstack.init
+```
+
+---
+
+### ❌ Port 5000 Conflict
+
+**Reason:**
+
+* OpenStack Keystone uses port 5000
+
+**Fix:**
+
+* Never run your own apps on port 5000
+* Use 8000 / 8080 instead
+
+---
+
+### ❌ Services inactive
+
+Restart:
+
+```bash
+sudo snap restart microstack
+```
+
+Check logs:
+
+```bash
+journalctl -xe | grep microstack
+```
+
+---
+
+## 14. Why We Did NOT Use `openstack` Snap
+
+```text
+snap install openstack
+```
+
+❌ Not supported on ARM
+❌ Deprecated in favor of MicroStack
+
+Hence we use **MicroStack + openstackclient**.
+
+---
+
+## 15. Verification Checklist (Exam Ready)
+
+* [x] VM is x86_64
+* [x] MicroStack installed via snap
+* [x] microstack.init completed
+* [x] OpenStack services visible
+* [x] Keystone running on port 5000
+
+---
+
+## 16. What Comes After MicroStack
+
+After OpenStack is running:
+
+1. Create VM instances
+2. Deploy applications (Flask calculator)
+3. Prove cloud-based computation
+
+---
+
+## 17. Continue with Application Deployment
+
+```bash
+ssh cloud1@<VM-IP>
+```
+
+Example:
+
+```bash
+ssh cloud1@172.20.43.126
+```
+
+---
+
+## 5. Verify Python Installation
+
+```bash
+python3 --version
+```
+
+Expected output:
+
+```
+Python 3.10.x
+```
+
+---
+
+## 6. Install Required Packages
+
+### Install pip
+
+```bash
+sudo apt update
+sudo apt install -y python3-pip
+```
+
+### Install Flask
+
+```bash
+pip3 install flask
+```
+
+Verify Flask:
+
+```bash
+python3 -c "import flask; print(flask.__version__)"
+```
+
+---
+
+## 7. Create the Flask Calculator Application
+
+Create a file named `app.py`:
+
+```bash
+nano app.py
+```
+
+### ✅ Final Working Code (DO NOT MODIFY PORT TO 5000)
+
+```python
+print("Starting Flask Calculator App...")
+
+from flask import Flask, request, render_template_string
+
+app = Flask(__name__)
+
+HTML = """
+<!doctype html>
+<html>
+<head>
+<title>Cloud Calculator</title>
+</head>
+<body>
+<h2>Calculator Running on Cloud VM</h2>
+<form method="post">
+  <input type="number" name="a" required>
+  <select name="op">
+    <option value="+">+</option>
+    <option value="-">-</option>
+    <option value="*">*</option>
+    <option value="/">/</option>
+  </select>
+  <input type="number" name="b" required>
+  <button type="submit">Calculate</button>
+</form>
+
+{% if result is not none %}
+<h3>Result: {{ result }}</h3>
+{% endif %}
+</body>
+</html>
+"""
+
+@app.route("/", methods=["GET", "POST"])
+def calc():
+    result = None
+    if request.method == "POST":
+        a = float(request.form["a"])
+        b = float(request.form["b"])
+        op = request.form["op"]
+
+        print(f"[VM] Received calculation request: {a} {op} {b}")
+
+        if op == "+":
+            result = a + b
+        elif op == "-":
+            result = a - b
+        elif op == "*":
+            result = a * b
+        elif op == "/":
+            result = a / b
+
+        print(f"[VM] Result calculated on VM: {result}")
+
+    return render_template_string(HTML, result=result)
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8000, debug=True)
+```
+
+Save and exit:
+
+* `Ctrl + O` → Enter
+* `Ctrl + X`
+
+---
+
+## 8. Run the Application
+
+```bash
+python3 app.py
+```
+
+Expected output:
+
+```
+Running on http://127.0.0.1:8000
+Running on http://<VM-IP>:8000
+```
+
+---
+
+## 9. Access GUI from Browser (Client Side)
+
+Open browser on your laptop:
+
+```
+http://<VM-IP>:8000
+```
+
+Example:
+
+```
+http://172.20.43.126:8000
+```
+
+You should see a **calculator GUI**.
+
+---
+
+## 10. Proof That Calculation Happens on the VM
+
+### Proof 1: Server Logs (STRONGEST PROOF)
+
+When you calculate in browser:
+
+```
+[VM] Received calculation request: 23.0 + 43.0
+[VM] Result calculated on VM: 66.0
+```
+
+➡ This proves computation happens **inside the VM**.
+
+---
+
+### Proof 2: Process Monitoring
+
+```bash
+ps aux | grep python
+```
+
+Shows Flask backend running on VM.
+
+---
+
+### Proof 3: Port Listening
+
+```bash
+ss -tuln | grep 8000
+```
+
+Expected:
+
+```
+LISTEN 0.0.0.0:8000
+```
+
+---
+
+### Proof 4: CPU Usage (Optional)
+
+```bash
+top
+```
+
+Trigger calculations and observe Python process CPU usage.
+
+---
+
+## 11. Common Errors & Fixes
+
+### ❌ Error: Port 5000 shows JSON / OpenStack output
+
+**Reason:**
+
+* Port 5000 is reserved for OpenStack Keystone
+
+**Fix:**
+
+* Always use **port 8000 or 8080**
+
+---
+
+### ❌ Error: Address already in use
+
+**Reason:**
+
+* Flask already running
+
+**Fix:**
+
+```bash
+ss -tuln | grep 8000
+```
+
+Kill old process if needed.
+
+---
+
+### ❌ Error: `return` missing in Flask route
+
+**Fix:**
+Always return HTML using:
+
+```python
+return render_template_string(HTML, result=result)
+```
+
+---
+
+### ❌ Error: GUI not opening
+
+**Checklist:**
+
+* Flask running
+* Correct IP
+* Correct port
+* Firewall not blocking
+
+---
+
+## 12. Why This Is Correct Cloud Computing
+
+* GUI ≠ Computation
+* Browser = Client
+* Flask = Server
+* VM CPU = Execution
+
+This follows **real-world cloud architecture**.
+
+---
+
+## 13. Lab / Viva Explanation (One-Liner)
+
+> "The browser acts only as a graphical interface. All calculations are processed by the Flask backend running on the cloud virtual machine, which is verified using server-side logs and process monitoring."
+
+---
+
+## 🧭 14. How to Proceed Further (Next Steps)
+
+Once you understand and complete this setup, you can extend it in many ways:
+
+### 🔹 A. Convert Calculator into REST API
+
+* Replace HTML form with JSON input/output
+* Use `POST /calculate` endpoint
+* Test using `curl` or Postman
+
+### 🔹 B. Deploy Multiple Services
+
+* Run multiple Flask apps on different ports
+* Simulate microservices
+
+### 🔹 C. Use OpenStack Features
+
+* Create multiple VMs
+* Deploy calculator on one VM and access from another
+* Experiment with networking (floating IPs)
+
+### 🔹 D. Production Deployment (Advanced)
+
+* Replace Flask dev server with **Gunicorn + Nginx**
+* Disable debug mode
+
+---
+
+## ⚠️ Important Best Practices
+
+* ❌ Never use port **5000** for your own apps in OpenStack
+* ✅ Use **8000 / 8080** for custom services
+* ❌ Do not confuse GUI with computation
+* ✅ Always log and monitor server‑side execution
+
+---
+
+## 📝 Final Notes
+
+* This README is intentionally **verbose and noob‑friendly**
+* Every command is written exactly as it should be typed
+* All common errors faced during real lab work are included
+
+This document is designed to remain useful **even if AI tools are unavailable**.
+
+---
+
+* Do NOT use port 5000 in OpenStack environments
+* Always prove computation using logs
+* This README is designed to be **AI-independent**
+
+---
+
+## 👤 Author & Credits
+
+This project and documentation were created during hands‑on **Cloud Computing / OpenStack lab work**.
+
+The focus was on:
+
+* Practical understanding
+* Debugging real issues
+* Building examiner‑proof demonstrations
+
+---
+
+## ⭐ If You Found This Useful
+
+* Star ⭐ the repository
+* Share it with classmates
+* Use it as a reference for future cloud projects
+
+---
+
+✅ **End of README**
+
+
